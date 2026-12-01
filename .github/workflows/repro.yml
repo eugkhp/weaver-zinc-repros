@@ -1,0 +1,89 @@
+name: repro
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  weaver:
+    strategy:
+      fail-fast: false
+      matrix:
+        weaver: [released, patched]
+    name: weaver ${{ matrix.weaver }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: sbt/setup-sbt@v1
+      - name: Publish weaver from typelevel/weaver-test#388 locally
+        if: matrix.weaver == 'patched'
+        run: |
+          git clone -q https://github.com/eugkhp/weaver-test.git -b fail-suite-on-linkage-error weaver
+          cd weaver
+          sbt --batch '++3.3.9' rootJVM/publishLocal
+          v=$(sbt --batch -Dsbt.log.noformat=true 'show catsJVM/version' | tail -1 | awk '{print $2}')
+          echo "WEAVER_OPTS=-Dweaver.version=$v" >> "$GITHUB_ENV"
+      - name: sbt tests/test (stopped after 5 minutes)
+        working-directory: weaver-linkage-hang
+        run: |
+          set +e
+          timeout 300 sbt --batch $WEAVER_OPTS tests/test 2>&1 | tee ../test.log
+          code=${PIPESTATUS[0]}
+          {
+            echo "### weaver ${{ matrix.weaver }}"
+            if [ "$code" = 124 ]; then echo "**Hung**: still running after 5 minutes, stopped by timeout."
+            else echo "**Ended** with exit code $code."; fi
+            echo '```'
+            grep -E "NoClassDefFoundError|Could not load|MissingParentSuite|Failed: Total|Passed: Total|error\]" ../test.log | head -15
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "${{ matrix.weaver }}" = released ]; then test "$code" = 124
+          else test "$code" != 124 && grep -q "Could not load" ../test.log; fi
+
+  zinc:
+    strategy:
+      fail-fast: false
+      matrix:
+        zinc: [released, patched]
+    name: zinc ${{ matrix.zinc }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: sbt/setup-sbt@v1
+      - name: Publish Zinc 2.1.0 with the fix from sbt/zinc#1909 locally
+        if: matrix.zinc == 'patched'
+        run: |
+          git clone -q https://github.com/sbt/zinc.git -b v2.1.0 zinc
+          cd zinc
+          git fetch -q https://github.com/eugkhp/zinc.git treat-absent-product-as-removed
+          git show FETCH_HEAD -- internal/zinc-core/src/main/scala/sbt/internal/inc/IncrementalCommon.scala | git apply
+          git diff --stat
+          sbt --batch 'set ThisBuild / version := "2.1.0"' publishLocal
+      - name: Compile, mark Good$.class absent, change Other.scala, run
+        working-directory: zinc-absent-stamp
+        run: |
+          set +e
+          sbt --batch compile
+          sbt --batch markAbsent 2>&1 | tee ../mark.log
+          sed -i 's/def n = 1/def n = 2/' src/main/scala/Other.scala
+          sbt --batch run 2>&1 | tee ../run.log
+          code=${PIPESTATUS[0]}
+          {
+            echo "### zinc ${{ matrix.zinc }}"
+            echo '```'
+            grep -E "zinc-core|absent" ../mark.log
+            grep -E "Good is here|NoClassDefFoundError|compiling|error\]" ../run.log | head -10
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "${{ matrix.zinc }}" = released ]; then grep -q "NoClassDefFoundError: Good" ../run.log
+          else test "$code" = 0 && grep -q "Good is here, Other.n = 2" ../run.log; fi
