@@ -27,4 +27,4 @@ sbt run
 ```
 
 - sbt 2.1.0 (Zinc 2.1.0): Zinc recompiles only `Other.scala`, `Good$.class` stays missing, and `run` fails with `NoClassDefFoundError: Good$`.
-- With [sbt/zinc#1909](https://github.com/sbt/zinc/pull/1909) (applied to Zinc 2.1.0 and published locally): `Good.scala` recompiles and `run` prints `Good is here, Other.n = 2`.
+- With [sbt/zinc#1909](https://github.com/sbt/zinc/pull/1909): `Good.scala` recompiles and `run` prints `Good is here, Other.n = 2`. The workflow applies the fix to Zinc 2.1.0, builds it, and puts that `zinc-core` jar into sbt 2.1.0's boot directory.

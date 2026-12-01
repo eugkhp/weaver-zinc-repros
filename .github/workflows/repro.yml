@@ -69,6 +69,16 @@ jobs:
           git show FETCH_HEAD -- internal/zinc-core/src/main/scala/sbt/internal/inc/IncrementalCommon.scala | git apply
           git diff --stat
           sbt --server --batch 'set ThisBuild / version := "2.1.0"' publishLocal
+      - name: Download sbt 2.1.0 into its boot directory
+        working-directory: zinc-absent-stamp
+        run: sbt --server --batch about
+      - name: Put the patched zinc-core into sbt's boot directory
+        if: matrix.zinc == 'patched'
+        run: |
+          boot=$(ls ~/.sbt/boot/scala-*/org.scala-sbt/sbt/2.1.0/zinc-core_3.jar)
+          patched=~/.ivy2/local/org.scala-sbt/zinc-core_3/2.1.0/jars/zinc-core_3.jar
+          sha256sum "$boot" "$patched"
+          cp "$patched" "$boot"
       - name: Compile, mark Good$.class absent, change Other.scala, run
         working-directory: zinc-absent-stamp
         run: |
