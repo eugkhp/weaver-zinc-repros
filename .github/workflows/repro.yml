@@ -68,7 +68,7 @@ jobs:
           git fetch -q https://github.com/eugkhp/zinc.git treat-absent-product-as-removed
           git show FETCH_HEAD -- internal/zinc-core/src/main/scala/sbt/internal/inc/IncrementalCommon.scala | git apply
           git diff --stat
-          sbt --batch 'set ThisBuild / version := "2.1.0"' publishLocal
+          sbt --server --batch 'set ThisBuild / version := "2.1.0"' publishLocal
       - name: Compile, mark Good$.class absent, change Other.scala, run
         working-directory: zinc-absent-stamp
         run: |
