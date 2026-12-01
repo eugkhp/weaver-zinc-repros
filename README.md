@@ -22,7 +22,7 @@ When Zinc cannot read a product it just compiled, it stamps it `absent`. `markAb
 cd zinc-absent-stamp
 sbt compile
 sbt markAbsent
-sed -i 's/def n = 1/def n = 2/' src/main/scala/Other.scala   # any change that makes sbt 2 run Zinc
+sed -i 's/def n = 1/def n = 2/' src/main/scala/Other.scala   # a change sbt 2 has not cached, so Zinc runs
 sbt run
 ```
 

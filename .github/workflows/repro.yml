@@ -85,7 +85,9 @@ jobs:
           set +e
           sbt --batch compile
           sbt --batch markAbsent 2>&1 | tee ../mark.log
-          sed -i 's/def n = 1/def n = 2/' src/main/scala/Other.scala
+          # A value unique to this job, so the sbt 2 disk cache cannot replay an earlier compile.
+          n=${{ github.run_id }}${{ strategy.job-index }}
+          sed -i "s/def n = 1/def n = $n/" src/main/scala/Other.scala
           sbt --batch run 2>&1 | tee ../run.log
           code=${PIPESTATUS[0]}
           {
@@ -96,4 +98,4 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           if [ "${{ matrix.zinc }}" = released ]; then grep -q "NoClassDefFoundError: Good" ../run.log
-          else test "$code" = 0 && grep -q "Good is here, Other.n = 2" ../run.log; fi
+          else test "$code" = 0 && grep -q "Good is here, Other.n = $n" ../run.log; fi
