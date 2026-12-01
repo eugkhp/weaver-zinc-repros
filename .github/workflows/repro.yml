@@ -87,7 +87,7 @@ jobs:
           sbt --batch markAbsent 2>&1 | tee ../mark.log
           # A value unique to this job, so the sbt 2 disk cache cannot replay an earlier compile.
           n=${{ github.run_id }}${{ strategy.job-index }}
-          sed -i "s/def n = 1/def n = $n/" src/main/scala/Other.scala
+          sed -i "s/def n = 1/def n = ${n}L/" src/main/scala/Other.scala
           sbt --batch run 2>&1 | tee ../run.log
           code=${PIPESTATUS[0]}
           {
